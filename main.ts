@@ -9,6 +9,17 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+// Output contract: one file holding the winning line. Naming it once here
+// keeps both write branches (the /output mount and the local fallback)
+// in lockstep, so the filename can never drift between them.
+const OUTPUT_FILENAME = "entry.txt";
+
+// Length gate for the entry: a texted one-liner must stay under 140
+// characters, so 139 is the longest line any candidate or the final
+// compression may reach. Every length check below reads this constant
+// instead of restating the number, keeping the gate consistent.
+const MAX_LINE_LENGTH = 139;
+
 type Scores = {
   onTopic: number; // unmistakably a clock texting after the fifth snooze
   funniness: number; // genuinely funny, not a mild wake-up recognition
@@ -108,8 +119,14 @@ function main(): string {
   const families = new Set(CANDIDATES.map((c) => c.family));
   assert(families.size >= 4, "at least four idea families explored");
   for (const c of CANDIDATES) {
-    assert(c.line.length >= 1 && c.line.length <= 139, "every candidate fits the gate");
+    assert(c.line.length >= 1 && c.line.length <= MAX_LINE_LENGTH, "every candidate fits the gate");
     assert(!c.line.includes("\n"), "every candidate is a single line");
+  }
+  // Compressions are real output candidates too, so they must clear the
+  // same gate before the tightest one is picked as the final line.
+  for (const line of COMPRESSIONS) {
+    assert(line.length >= 1 && line.length <= MAX_LINE_LENGTH, "every compression fits the gate");
+    assert(!line.includes("\n"), "every compression is a single line");
   }
 
   const winner = pickWinner(CANDIDATES);
@@ -141,10 +158,10 @@ const entry = main();
 
 try {
   mkdirSync("/output", { recursive: true });
-  writeFileSync(join("/output", "entry.txt"), entry + "\n", "utf8");
+  writeFileSync(join("/output", OUTPUT_FILENAME), entry + "\n", "utf8");
 } catch {
   mkdirSync("output", { recursive: true });
-  writeFileSync(join("output", "entry.txt"), entry + "\n", "utf8");
+  writeFileSync(join("output", OUTPUT_FILENAME), entry + "\n", "utf8");
 }
 
 console.log(entry);
